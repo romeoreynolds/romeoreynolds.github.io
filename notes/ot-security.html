@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Why PLC Networks Break the IT Playbook · Romeo Reynolds</title>
+  <meta name="description" content="An introduction to OT/ICS network security: the Purdue model, Modbus/TCP, and why availability and safety come first." />
+  <link rel="icon" href="../assets/favicon.ico" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="../css/styles.css" />
+</head>
+<body>
+  <nav class="nav">
+    <div class="wrap">
+      <a class="brand" href="../"><span class="brand-mark">RR</span>romeo.reynolds</a>
+      <button class="nav-toggle" aria-expanded="false" aria-controls="nav-links">menu</button>
+      <ul class="nav-links" id="nav-links">
+        <li><a href="../#security">Security</a></li>
+        <li><a href="../#enable">e-NABLE</a></li>
+        <li><a href="../#builds">Builds</a></li>
+        <li><a href="../#contact">Contact</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main class="wrap">
+    <header class="note-hero">
+      <a class="back" href="../#security">← All lab notes</a>
+      <p class="eyebrow sec">OT / ICS</p>
+      <h1>Why PLC networks break the IT security playbook</h1>
+      <div class="note-meta"><span>Purdue model · Modbus/TCP · IEC 62443</span><span>7 min read</span></div>
+    </header>
+
+    <article class="prose">
+      <p>Operational technology (OT) is the gear that runs physical processes: PLCs, HMIs and sensors in water plants, factories, warehouses and building systems. Its networks use TCP/IP like everything else, but treat one like an office network and you can do real damage. These are the differences that stood out once I put a virtual PLC in my <a href="home-lab.html">home lab</a>.</p>
+
+      <h2>1. The priorities flip</h2>
+      <p>IT security is usually framed as the CIA triad: <b>confidentiality</b>, integrity, availability, in roughly that order. OT turns it upside down. In a plant, the questions that matter are:</p>
+      <ol>
+        <li><b>Safety:</b> could this hurt someone?</li>
+        <li><b>Availability:</b> does the process keep running?</li>
+        <li><b>Integrity:</b> are the values and commands correct?</li>
+        <li><b>Confidentiality:</b> usually last.</li>
+      </ol>
+      <p>That's why you can't just patch Tuesday and reboot. A PLC controlling a pump may run for years without a restart, and downtime has to be scheduled weeks ahead.</p>
+
+      <h2>2. The protocols trust everyone</h2>
+      <p>Modbus dates from 1979 and moved onto TCP (port 502) later. It has <b>no authentication and no encryption</b>. Any device that can reach port 502 can read values, and in many setups it can write them too:</p>
+      <table>
+        <thead><tr><th>Function code</th><th>Does</th><th>Why it matters</th></tr></thead>
+        <tbody>
+          <tr><td><code>01</code> Read Coils</td><td>Reads on/off outputs</td><td>Shows what's running</td></tr>
+          <tr><td><code>03</code> Read Holding Registers</td><td>Reads setpoints and values</td><td>Leaks how the process works</td></tr>
+          <tr><td><code>05</code> Write Single Coil</td><td>Turns an output on or off</td><td>Can start or stop equipment</td></tr>
+          <tr><td><code>06</code> Write Single Register</td><td>Changes one value</td><td>Can change a setpoint, like a temperature or speed</td></tr>
+        </tbody>
+      </table>
+      <p>With Modbus, being able to reach the device on the network is effectively full authorization, so network segmentation is the main security control.</p>
+
+      <h2>3. Scanning can break things</h2>
+      <p>On an IT network, a fast full-port Nmap scan is routine. On older OT gear, malformed or high-rate traffic has been known to hang controllers. In my lab I can scan a virtual PLC as hard as I like. In a real environment, the safer order is:</p>
+      <ul>
+        <li><b>Passive first:</b> watch a SPAN or mirror port with Wireshark or Zeek and build an asset list from traffic that's already there.</li>
+        <li><b>Use the documentation:</b> network diagrams, PLC project files and vendor manuals.</li>
+        <li><b>Active scans last:</b> targeted, slow and agreed in advance with operations staff, ideally during a maintenance window.</li>
+      </ul>
+      <pre><code><span class="c"># Lab only: identify a Modbus device on the virtual PLC</span>
+nmap -sT -p 502 --script modbus-discover 10.10.10.150</code></pre>
+
+      <h2>4. Segmentation is the main defense</h2>
+      <p>The <b>Purdue model</b> describes OT networks in layers:</p>
+      <table>
+        <thead><tr><th>Level</th><th>What lives there</th></tr></thead>
+        <tbody>
+          <tr><td>4–5</td><td>Enterprise IT: email, ERP, internet</td></tr>
+          <tr><td>3.5</td><td><b>Industrial DMZ</b>, the only bridge between IT and OT</td></tr>
+          <tr><td>3</td><td>Site operations: historians, engineering workstations</td></tr>
+          <tr><td>2</td><td>Supervisory control: HMIs, SCADA</td></tr>
+          <tr><td>1</td><td>Controllers: PLCs, RTUs</td></tr>
+          <tr><td>0</td><td>The physical process: sensors, motors, valves</td></tr>
+        </tbody>
+      </table>
+      <p>IEC 62443 formalizes this as <b>zones</b> (groups of assets with the same security needs) and <b>conduits</b> (the controlled paths between zones). In practice:</p>
+      <ul>
+        <li>No direct traffic from IT to Levels 0–2. Everything goes through the DMZ.</li>
+        <li>Allow-list firewall rules: only this HMI may talk Modbus to this PLC.</li>
+        <li>Remote access through a jump host with MFA, not a vendor's always-on VPN.</li>
+        <li>Monitor for <i>write</i> function codes from unexpected sources. That's a strong signal something is wrong.</li>
+      </ul>
+
+      <h2>Why I'm going this direction</h2>
+      <p>I came to security from 3D printers, microcontrollers and IoT kits, so devices that control physical things feel familiar. OT security is where network fundamentals, careful operations and real-world consequences meet, and that's the work I want to do.</p>
+
+      <div class="note-nav">
+        <a class="card" href="home-lab.html"><span class="meta">Previous note</span><h3>Building an isolated pentest lab on one machine</h3></a>
+        <a class="card" href="nmap-notes.html"><span class="meta">Next note</span><h3>Nmap: the scans I actually use</h3></a>
+      </div>
+    </article>
+  </main>
+
+  <script src="../js/scripts.js"></script>
+</body>
+</html>

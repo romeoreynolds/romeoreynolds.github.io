@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Nmap Field Notes · Romeo Reynolds</title>
+  <meta name="description" content="The Nmap scans I use in my lab: host discovery, full port sweeps, service detection, NSE scripts and saving output." />
+  <link rel="icon" href="../assets/favicon.ico" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="../css/styles.css" />
+</head>
+<body>
+  <nav class="nav">
+    <div class="wrap">
+      <a class="brand" href="../"><span class="brand-mark">RR</span>romeo.reynolds</a>
+      <button class="nav-toggle" aria-expanded="false" aria-controls="nav-links">menu</button>
+      <ul class="nav-links" id="nav-links">
+        <li><a href="../#security">Security</a></li>
+        <li><a href="../#enable">e-NABLE</a></li>
+        <li><a href="../#builds">Builds</a></li>
+        <li><a href="../#contact">Contact</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main class="wrap">
+    <header class="note-hero">
+      <a class="back" href="../#security">← All lab notes</a>
+      <p class="eyebrow sec">Field notes</p>
+      <h1>Nmap: the scans I actually use</h1>
+      <div class="note-meta"><span>Recon · Enumeration</span><span>6 min read</span></div>
+    </header>
+
+    <article class="prose">
+      <p>Nmap has hundreds of options, but I use the same handful in nearly every lab and TryHackMe room. These are run against my isolated lab subnet, <code>10.10.10.0/24</code>.</p>
+
+      <div class="callout warn"><p>Only scan networks you own or are authorized to test. Scanning someone else's network can break the law and their terms of service.</p></div>
+
+      <h2>1. What's alive?</h2>
+      <pre><code><span class="c"># Host discovery only (ping sweep); no port scan</span>
+nmap -sn 10.10.10.0/24</code></pre>
+      <p>On a network where hosts block ping, add <code>-Pn</code> to later scans so Nmap treats every target as up.</p>
+
+      <h2>2. Every TCP port, fast</h2>
+      <pre><code><span class="c"># SYN scan all 65,535 ports; needs root. --min-rate keeps it quick in a lab</span>
+sudo nmap -sS -p- --min-rate 1000 -T4 10.10.10.168 -oA scans/168-allports</code></pre>
+      <p>The default scan only checks the 1,000 most common ports. Services on odd high ports are exactly the ones the default scan misses, so I always run the full range.</p>
+
+      <h2>3. Then go deep on what's open</h2>
+      <pre><code><span class="c"># Version detection + default scripts, only on the ports found above</span>
+nmap -sC -sV -p 21,22,80 10.10.10.168 -oA scans/168-services</code></pre>
+      <p>Here's a real example from my lab. That scan reported an FTP banner of <code>ProFTPD 1.3.3c</code>. One <code>searchsploit</code> lookup later:</p>
+      <pre><code>searchsploit proftpd 1.3.3c
+<span class="c"># ProFTPd 1.3.3c - Compromised Source Backdoor Remote Code Execution</span></code></pre>
+      <p>That release was distributed with a backdoor in its source. Careful enumeration found the problem before any exploit was run, and that's the lesson.</p>
+
+      <h2>4. Don't forget UDP</h2>
+      <pre><code><span class="c"># UDP is slow; limit to the most common ports</span>
+sudo nmap -sU --top-ports 50 10.10.10.168</code></pre>
+      <p>SNMP (161), DNS (53), TFTP (69) and NTP (123) are all UDP and frequently misconfigured.</p>
+
+      <h2>5. Let the scripts do the reading</h2>
+      <pre><code><span class="c"># SMB: shares and signing</span>
+nmap -p 445 --script smb-enum-shares,smb2-security-mode 10.10.10.120
+
+<span class="c"># HTTP: titles, methods, interesting paths</span>
+nmap -p 80,443 --script http-title,http-methods,http-enum 10.10.10.168
+
+<span class="c"># Broad vulnerability checks (noisy; lab use)</span>
+nmap --script vuln 10.10.10.168</code></pre>
+
+      <h2>6. Save everything</h2>
+      <p><code>-oA name</code> writes three files at once: normal, grepable and XML. The XML can be imported into other tools, and the normal output pastes straight into a report as evidence. Every scan above saves its output, so the evidence for each finding already exists when I write the report.</p>
+
+      <h2>Cheat sheet</h2>
+      <table>
+        <thead><tr><th>Flag</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><code>-sn</code></td><td>Host discovery, no port scan</td></tr>
+          <tr><td><code>-sS</code> / <code>-sT</code></td><td>SYN (half-open) scan / full TCP connect scan</td></tr>
+          <tr><td><code>-sU</code></td><td>UDP scan</td></tr>
+          <tr><td><code>-p-</code></td><td>All 65,535 ports</td></tr>
+          <tr><td><code>-sV</code></td><td>Service and version detection</td></tr>
+          <tr><td><code>-sC</code></td><td>Default NSE scripts</td></tr>
+          <tr><td><code>-O</code></td><td>OS detection</td></tr>
+          <tr><td><code>-Pn</code></td><td>Skip ping; assume the host is up</td></tr>
+          <tr><td><code>-T0</code>–<code>-T5</code></td><td>Timing, from paranoid to insane</td></tr>
+          <tr><td><code>-oA</code></td><td>Save normal, grepable and XML output</td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout"><p><b>OT caveat:</b> none of these aggressive settings belong on a live industrial network. See <a href="ot-security.html">why PLC networks are different</a>.</p></div>
+
+      <div class="note-nav">
+        <a class="card" href="ot-security.html"><span class="meta">Previous note</span><h3>Why PLC networks break the IT security playbook</h3></a>
+        <a class="card" href="home-lab.html"><span class="meta">Related</span><h3>Building an isolated pentest lab on one machine</h3></a>
+      </div>
+    </article>
+  </main>
+
+  <script src="../js/scripts.js"></script>
+</body>
+</html>

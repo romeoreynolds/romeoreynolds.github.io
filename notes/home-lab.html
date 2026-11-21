@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Building an Isolated Pentest Lab · Romeo Reynolds</title>
+  <meta name="description" content="How I built a self-contained penetration testing lab with Kali Linux, VirtualBox, and Windows, Ubuntu and virtual PLC targets." />
+  <link rel="icon" href="../assets/favicon.ico" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="stylesheet" href="../css/styles.css" />
+</head>
+<body>
+  <nav class="nav">
+    <div class="wrap">
+      <a class="brand" href="../"><span class="brand-mark">RR</span>romeo.reynolds</a>
+      <button class="nav-toggle" aria-expanded="false" aria-controls="nav-links">menu</button>
+      <ul class="nav-links" id="nav-links">
+        <li><a href="../#security">Security</a></li>
+        <li><a href="../#enable">e-NABLE</a></li>
+        <li><a href="../#builds">Builds</a></li>
+        <li><a href="../#contact">Contact</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main class="wrap">
+    <header class="note-hero">
+      <a class="back" href="../#security">← All lab notes</a>
+      <p class="eyebrow sec">Lab build</p>
+      <h1>Building an isolated pentest lab on one machine</h1>
+      <div class="note-meta"><span>Kali · VirtualBox · OpenPLC</span><span>8 min read</span></div>
+    </header>
+
+    <article class="prose">
+      <p>You can't get good at attacking and defending networks by reading about it. You need machines you're allowed to break. My lab runs on one computer: a Kali Linux attack box and a set of targets (Windows, Ubuntu and a virtual PLC), all on a private virtual network that can't reach my home LAN.</p>
+
+      <div class="callout warn"><p><b>Rule zero:</b> only scan and exploit machines you own or have written permission to test. An isolated lab means you never have to wonder.</p></div>
+
+      <h2>The layout</h2>
+      <table>
+        <thead><tr><th>Machine</th><th>Role</th><th>Why it's here</th></tr></thead>
+        <tbody>
+          <tr><td>Kali Linux</td><td>Attacker</td><td>Nmap, Metasploit, Burp Suite, Wireshark and searchsploit are already installed.</td></tr>
+          <tr><td>Windows</td><td>Target</td><td>SMB, RDP, weak local accounts, missing patches. Most of what gets breached in real companies.</td></tr>
+          <tr><td>Ubuntu server</td><td>Target</td><td>Linux services like FTP, SSH and Apache, plus the misconfigurations people actually make.</td></tr>
+          <tr><td>OpenPLC runtime</td><td>OT target</td><td>A software PLC that speaks Modbus/TCP on port 502, so I can practice OT security without real hardware.</td></tr>
+        </tbody>
+      </table>
+
+      <h2>Step 1: Keep the lab network internal</h2>
+      <p>This is the most important design decision. In VirtualBox, an <b>Internal Network</b> lets VMs talk only to each other. The host can't reach them, and neither can your router or anything else on your home network. Every lab VM gets its network adapter on the same internal network, which I call <code>labnet</code>.</p>
+      <pre><code><span class="c"># Put each VM's first adapter on the internal network "labnet"</span>
+VBoxManage modifyvm "kali"    --nic1 intnet --intnet1 "labnet"
+VBoxManage modifyvm "win-tgt" --nic1 intnet --intnet1 "labnet"
+VBoxManage modifyvm "ubu-tgt" --nic1 intnet --intnet1 "labnet"
+VBoxManage modifyvm "openplc" --nic1 intnet --intnet1 "labnet"
+
+<span class="c"># Give labnet its own DHCP server so the VMs get addresses</span>
+VBoxManage dhcpserver add --network=labnet --server-ip=10.10.10.1 \
+  --lower-ip=10.10.10.100 --upper-ip=10.10.10.200 \
+  --netmask=255.255.255.0 --enable</code></pre>
+      <p>When a VM needs updates, I temporarily add a second NAT adapter, update it, then remove the adapter. Vulnerable targets never get internet access.</p>
+
+      <h2>Step 2: Snapshot everything</h2>
+      <p>Take a clean snapshot of each target before attacking it. When an exploit crashes a service or you leave a mess behind, rolling back takes ten seconds instead of an hour of rebuilding.</p>
+      <pre><code>VBoxManage snapshot "ubu-tgt" take "clean-baseline"
+VBoxManage snapshot "ubu-tgt" restore "clean-baseline"</code></pre>
+
+      <h2>Step 3: Work like it's an engagement</h2>
+      <p>I run every exercise through the same phases a real penetration test uses, so the habits carry over:</p>
+      <ol>
+        <li><b>Recon:</b> find out what's alive on <code>10.10.10.0/24</code> (see my <a href="nmap-notes.html">Nmap notes</a>).</li>
+        <li><b>Enumeration:</b> identify services and versions, find shares and users, and grab banners.</li>
+        <li><b>Vulnerability assessment:</b> check versions against known CVEs with <code>searchsploit</code> and NSE scripts.</li>
+        <li><b>Exploitation:</b> prove the issue is real, and stop there.</li>
+        <li><b>Reporting:</b> write up each finding with its risk level and how to fix it. This is the part employers actually pay for.</li>
+      </ol>
+
+      <h3>Example finding format</h3>
+      <table>
+        <thead><tr><th>Finding</th><th>Risk</th><th>Evidence</th><th>Fix</th></tr></thead>
+        <tbody>
+          <tr><td>Outdated FTP server with a known backdoored release</td><td>Critical</td><td>Nmap <code>-sV</code> banner + searchsploit match</td><td>Upgrade or remove the service; restrict port 21 to admin hosts</td></tr>
+          <tr><td>SMB signing not required</td><td>Medium</td><td><code>smb2-security-mode</code> NSE script</td><td>Require signing via Group Policy</td></tr>
+        </tbody>
+      </table>
+
+      <h2>What the lab taught me</h2>
+      <ul>
+        <li><b>Isolation comes first.</b> Getting the network design right means the rest of the lab is safe to experiment in.</li>
+        <li><b>Versions tell you most of the story.</b> Most of my early wins came from careful enumeration, not clever exploits.</li>
+        <li><b>The write-up is the job.</b> Saying "I got a shell" proves nothing to a client. Showing what you found, why it matters and how to fix it is the work.</li>
+        <li><b>OT is a different world.</b> Pointing ordinary scans at the PLC is what led to my <a href="ot-security.html">OT security note</a>.</li>
+      </ul>
+
+      <div class="note-nav">
+        <a class="card" href="ot-security.html"><span class="meta">Next note</span><h3>Why PLC networks break the IT security playbook</h3></a>
+        <a class="card" href="nmap-notes.html"><span class="meta">Related</span><h3>Nmap: the scans I actually use</h3></a>
+      </div>
+    </article>
+  </main>
+
+  <script src="../js/scripts.js"></script>
+</body>
+</html>
