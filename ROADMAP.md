@@ -3,8 +3,9 @@
 The site launched with these pieces hidden. Each spot is marked with a `ROADMAP:` comment in `index.html`, so searching for `ROADMAP` finds them all.
 
 ## Photos
-- [ ] **e-NABLE photos**: finished hand, parts on the print bed, build day. Save them in `assets/enable/` and uncomment the photo grid in the e-NABLE section.
-- [ ] **Photo of you**: save it as `assets/web/me.jpg`, uncomment the `<img>` in the About section and remove the `solo` class from `about-grid`.
+- [x] **e-NABLE photo**: finished NIOP transhumeral arm, plus the e-NABLE logo.
+- [ ] **More e-NABLE photos** (optional): parts on the print bed, a build day. Save them in `assets/enable/`.
+- [x] **Photo of you**: data center photo in the About section; headshot used for link previews.
 - [ ] **Sticker photo** (optional): `assets/web/stickers.jpg` for the Hacker Stickers card.
 
 ## e-NABLE section

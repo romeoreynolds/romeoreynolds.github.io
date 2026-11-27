@@ -7,7 +7,7 @@
   <meta name="description" content="Romeo Reynolds — network security learner in Atlanta, e-NABLE Atlanta prosthetics volunteer, and full-time tinkerer." />
   <meta property="og:title" content="Romeo Reynolds · Network Security & Maker" />
   <meta property="og:description" content="Home-lab pentesting, OT/ICS security notes, 3D-printed prosthetic hands with e-NABLE Atlanta, and a lot of builds." />
-  <meta property="og:image" content="https://romeoreynolds.github.io/assets/web/printer.jpg" />
+  <meta property="og:image" content="https://romeoreynolds.github.io/assets/web/headshot.jpg" />
   <link rel="icon" href="assets/favicon.ico" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -122,6 +122,16 @@
             </a>
           </div>
         </div>
+
+        <a class="card kit-card" href="https://hackersticker.gumroad.com/l/blue-team-lab-kit" target="_blank" rel="noopener">
+          <div class="icon"><i class="fa-solid fa-shield-halved"></i></div>
+          <div>
+            <p class="meta">Guide · Blue Team Lab Kit</p>
+            <h3>Build the home lab SOC hiring managers want to see</h3>
+            <p>Most home labs are Kali and CTFs. My Blue Team Lab Kit walks you through the defensive side instead: firewalls, VPNs and a SIEM.</p>
+          </div>
+          <span class="more">Get the kit →</span>
+        </a>
       </div>
     </section>
 
@@ -129,9 +139,14 @@
     <section class="section enable" id="enable">
       <div class="wrap enable-grid">
         <div>
-          <p class="eyebrow amber">02 · e-NABLE Atlanta</p>
-          <h2>3D-printed hands, given for free</h2>
-          <p class="lede">e-NABLE is a worldwide network of volunteers who design, 3D print and assemble free prosthetic hands and arms for kids and adults. I volunteer with the Atlanta chapter.</p>
+          <div class="enable-head">
+            <img class="enable-logo" src="assets/enable/enable-logo.jpg" alt="e-NABLE logo: two hands forming a heart, Giving the World a Helping Hand" width="72" height="72" />
+            <div>
+              <p class="eyebrow amber">02 · e-NABLE Atlanta</p>
+              <h2>3D-printed hands, given for free</h2>
+            </div>
+          </div>
+          <p class="lede">e-NABLE is a worldwide network of volunteers who design, 3D print and assemble free prosthetic hands and arms for kids and adults. I volunteer with the <a href="https://enableatl.org/" target="_blank" rel="noopener">Atlanta chapter</a>.</p>
           <p>My printers first went to work for other people in 2020, making masks for essential workers. e-NABLE is the same idea, made personal. Each device is printed and sized for one specific recipient.</p>
           <!-- ROADMAP: add a sentence on why this matters to you, or a recipient story -->
 
@@ -141,6 +156,12 @@
             <div class="stat"><b>#</b><span>hours on the printer</span></div>
             <div class="stat"><b>2020</b><span>printing for people since</span></div>
           </div> -->
+
+          <figure class="enable-photo">
+            <img src="assets/enable/niop-arm.jpg" alt="A finished purple 3D-printed above-elbow prosthetic arm with hand, lying on a table with red roses" width="1400" height="788" loading="lazy" />
+            <figcaption>A finished e-NABLE NIOP transhumeral (above-elbow) arm.</figcaption>
+          </figure>
+          <a class="btn btn-ghost enable-site" href="https://enableatl.org/" target="_blank" rel="noopener"><i class="fa-solid fa-hand-holding-heart"></i> Visit e-NABLE Atlanta</a>
         </div>
 
         <div>
@@ -153,12 +174,7 @@
           </ol>
         </div>
 
-        <!-- ROADMAP: add e-NABLE photos (finished hand, parts on the bed, build day) in assets/enable/:
-        <div class="photo-grid">
-          <img class="tall" src="assets/enable/hand.jpg" alt="..." loading="lazy" />
-          <img src="assets/enable/parts.jpg" alt="..." loading="lazy" />
-          <img src="assets/enable/build-day.jpg" alt="..." loading="lazy" />
-        </div> -->
+        <!-- ROADMAP: more e-NABLE photos (parts on the print bed, build day) could go under the steps -->
       </div>
     </section>
 
@@ -251,9 +267,8 @@
 
     <!-- About -->
     <section class="section alt" id="about">
-      <div class="wrap about-grid solo">
-        <!-- ROADMAP: add a photo of you as the first child here, and remove the "solo" class:
-        <img src="assets/web/me.jpg" alt="Romeo ..." loading="lazy" /> -->
+      <div class="wrap about-grid">
+        <img src="assets/web/me.jpg" alt="Romeo Reynolds standing with arms crossed beside an open server rack in a data center" width="901" height="1126" loading="lazy" />
         <div>
           <p class="eyebrow amber">04 · Off the clock</p>
           <h2>The human behind the terminal</h2>
